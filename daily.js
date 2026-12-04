@@ -2,6 +2,7 @@
 (function(){
 'use strict';
 var TZ='Asia/Ho_Chi_Minh';
+var st=document.createElement('style');st.textContent='.dtb{border-collapse:collapse;font-size:13px}.dtb th,.dtb td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:center;white-space:nowrap}.dtb th{color:var(--muted);font-weight:600}.dtb td:first-child,.dtb th:first-child{text-align:left;position:sticky;left:0;background:var(--surface)}';document.head.appendChild(st);
 var SLOTS={
   am:{name:'Khung sáng',dl:'07:00',hint:'Nộp trước 7:00'},
   rev:{name:'Doanh thu hôm qua',dl:'12:00',hint:'Nộp trước 12:00'},
@@ -114,7 +115,7 @@ document.addEventListener('change',function(e){
       S.dirty=false;draw();
     })();
   }
-  if(t&&t.id==='dday'){D.day=t.value||vnDate();S.dirty=false;draw()}
+  if(t&&(t.id==='dday'||t.id==='hday')){D.day=t.value||vnDate();S.dirty=false;draw()}
 });
 document.addEventListener('input',function(e){
   var t=e.target;if(!t||!t.id)return;
@@ -241,7 +242,13 @@ tabsFor=function(){
   return t;
 };
 var _viewHome=viewHome;
-viewHome=function(){return S.tab==='daily'?viewDaily():_viewHome()};
+viewHome=function(){
+  if(S.tab==='daily')return viewDaily();
+  var h=_viewHome();
+  if(role()!=='CEO')return h;
+  var k='<h2>Lỗi cần chú ý</h2>',i=h.indexOf(k),c=homeStats();
+  return i>=0?h.slice(0,i)+c+h.slice(i):h+c;
+};
 var _viewForm=viewForm;
 viewForm=function(){
   var k=S.form&&S.form.kind;
@@ -341,6 +348,44 @@ act=async function(a,d){
   }
   return _act(a,d);
 };
+
+/* ---- Tổng quan (CEO): thống kê báo cáo ngày ---- */
+function homeStats(){
+  var dt=day(),stores=S.cfg.stores,N=stores.length,now=vnDate();
+  var h='<div class="card"><div class="row between" style="align-items:center;gap:8px"><b>Báo cáo ngày cửa hàng</b><input id="hday" type="date" value="'+esc(dt)+'" min="'+esc(addD(now,-44))+'" max="'+esc(now)+'" style="max-width:160px" aria-label="Chọn ngày"></div>';
+  if(!D.ready)return h+'<div class="muted small" style="margin-top:8px">Đang tải…</div></div>';
+  if(!N)return h+'<div class="muted small" style="margin-top:8px">Chưa có cửa hàng.</div></div>';
+  ['am','rev','pm'].forEach(function(s){
+    var done=stores.filter(function(st){return getDr(st.id,dt,s)}),lt=done.filter(function(st){return late(getDr(st.id,dt,s))}),miss=stores.filter(function(st){return !getDr(st.id,dt,s)});
+    h+='<div style="margin-top:12px"><div class="row between small"><span><b>'+SLOTS[s].name+'</b> <span class="muted">('+SLOTS[s].hint.toLowerCase()+')</span></span><span>Đã nộp '+done.length+'/'+N+(lt.length?' · <span style="color:var(--warn)">trễ '+lt.length+'</span>':'')+'</span></div><div class="bar" style="margin-top:6px"><i style="width:'+(done.length/N*100)+'%"></i></div>'+
+      (miss.length?'<div class="chips" style="margin-top:8px">'+miss.map(function(st){return '<span class="chip err">'+esc(st.name)+'</span>'}).join('')+'</div>':'<div class="small" style="margin-top:6px;color:var(--ok)">Đủ '+N+' cửa hàng.</div>')+'</div>';
+  });
+  h+='</div>';
+  /* bảng theo cửa hàng trong ngày */
+  var cell=function(st,s){
+    var r=getDr(st.id,dt,s);if(!r)return '<span class="muted">—</span>';
+    var t=r.serverAt?vnHM(new Date(r.serverAt)):'';
+    return '<button class="btn sm" style="min-height:28px;padding:2px 8px" data-act="dview" data-store="'+esc(st.id)+'" data-slot="'+s+'" data-date="'+esc(dt)+'">'+pill((late(r)?'Trễ ':'')+t,late(r)?'warn':'ok')+'</button>';
+  };
+  var rows=stores.map(function(st){
+    var rv=getDr(st.id,dt,'rev'),tot=rv&&rv.rev?num(rv.rev.total):null,tg=rv&&rv.rev?num(rv.rev.target):0;
+    var rcell=rv?'<b>'+vnd(tot)+'</b>'+(tg>0?' <span class="'+(tot>=tg?'':'warn')+' small">'+Math.round(tot/tg*100)+'%</span>':''):'<span class="muted">—</span>';
+    var oi=openIssues(st.id).length;
+    return '<tr><td>'+esc(st.name)+'</td><td>'+cell(st,'am')+'</td><td>'+rcell+'</td><td>'+cell(st,'pm')+'</td><td>'+(oi?'<span class="pill warn">'+oi+'</span>':'<span class="muted">0</span>')+'</td></tr>';
+  }).join('');
+  h+='<div class="card" style="margin-top:12px"><b>Chi tiết theo cửa hàng · '+esc(fd(dt))+'</b><div style="overflow-x:auto;margin-top:8px"><table class="dtb" style="width:100%;min-width:480px"><thead><tr><th style="text-align:left">Cửa hàng</th><th>Sáng</th><th>Doanh thu (đ)</th><th>Chiều</th><th>Việc tồn</th></tr></thead><tbody>'+rows+'</tbody></table></div><div class="muted small" style="margin-top:6px">Bấm vào giờ nộp để xem nội dung và ảnh. Doanh thu là của ngày hôm trước ngày nộp.</div></div>';
+  /* doanh thu 7 ngày (theo ngày nộp) */
+  var days=[];for(var i=6;i>=0;i--)days.push(addD(dt,-i));
+  var colTot=days.map(function(){return 0}),colTg=days.map(function(){return 0}),gT=0,gG=0;
+  var r7=stores.map(function(st){
+    var sum=0,sg=0;
+    var tds=days.map(function(d,j){var r=getDr(st.id,d,'rev');if(!r||!r.rev)return '<td class="muted">—</td>';var t=num(r.rev.total),g=num(r.rev.target);sum+=t;sg+=g;colTot[j]+=t;colTg[j]+=g;return '<td>'+(Math.round(t/1e5)/10).toLocaleString('vi-VN')+'</td>'});
+    gT+=sum;gG+=sg;
+    return '<tr><td>'+esc(st.name)+'</td>'+tds.join('')+'<td><b>'+(Math.round(sum/1e5)/10).toLocaleString('vi-VN')+'</b></td><td>'+(sg>0?Math.round(sum/sg*100)+'%':'—')+'</td></tr>';
+  }).join('');
+  h+='<div class="card" style="margin-top:12px"><b>Doanh thu 7 ngày đến '+esc(fd(dt))+' (triệu đồng)</b><div style="overflow-x:auto;margin-top:8px"><table class="dtb" style="width:100%;min-width:620px"><thead><tr><th style="text-align:left">Cửa hàng</th>'+days.map(function(d){return '<th>'+esc(d.slice(8)+'/'+d.slice(5,7))+'</th>'}).join('')+'<th>Tổng</th><th>% CT</th></tr></thead><tbody>'+r7+'<tr><td><b>Toàn hệ thống</b></td>'+colTot.map(function(t){return '<td><b>'+(Math.round(t/1e5)/10).toLocaleString('vi-VN')+'</b></td>'}).join('')+'<td><b>'+(Math.round(gT/1e5)/10).toLocaleString('vi-VN')+'</b></td><td>'+(gG>0?Math.round(gT/gG*100)+'%':'—')+'</td></tr></tbody></table></div><div class="muted small" style="margin-top:6px">Cột ngày là ngày nộp báo cáo. % CT so với chỉ tiêu của các ngày đã có báo cáo.</div></div>';
+  return h;
+}
 
 /* ---- Quản trị: sửa hạng mục báo cáo ngày ---- */
 function adminCard(){
