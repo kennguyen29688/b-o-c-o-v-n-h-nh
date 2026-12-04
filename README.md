@@ -41,3 +41,9 @@ Trang tĩnh (không cần build), dữ liệu và đăng nhập dùng Supabase, 
 
 Thông báo Zalo hoặc đẩy, ảnh đính kèm lỗi, check-in vị trí, đổi mật khẩu trong app (đổi trong Supabase),
 xuất Excel.
+
+## Cập nhật tự động
+
+Kho này đã nối với Vercel. Mỗi lần đẩy thay đổi lên nhánh `main`, Vercel tự đưa bản mới lên https://operationbgv.vercel.app.
+
+Các tệp chính: `index.html`, `app.js` (giao diện và dữ liệu), `patch.js` (giờ đến/giờ rời, khóa QC sau 22:00, xuất Excel và sao lưu), `config.js` (địa chỉ Supabase), `supabase/schema.sql` (bảng và quyền).
