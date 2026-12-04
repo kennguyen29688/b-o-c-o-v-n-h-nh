@@ -51,6 +51,7 @@ var syncing=false,timer=null;
 async function sync(){
   if(syncing||typeof sb==='undefined'||!sb)return;syncing=true;
   try{
+    await sb.auth.getSession();
     var cut=addD(vnDate(),-45);
     var a=await sb.from('docs').select('id,data').eq('coll','dr').gte('data->>date',cut).limit(4000);
     var b=await sb.from('docs').select('id,data').eq('coll','di').order('updated_at',{ascending:false}).limit(1500);
@@ -103,6 +104,7 @@ document.addEventListener('change',function(e){
     var f=S.form;toast('Đang tải '+files.length+' ảnh…');
     (async function(){
       try{
+        await sb.auth.getSession();
         for(var i=0;i<files.length;i++){
           var b=await compress(files[i]);
           var path='dr/'+f.storeId+'/'+f.date+'/'+f.slot+'_'+id8()+'.jpg';
@@ -260,6 +262,7 @@ viewForm=function(){
 var _act=act;
 act=async function(a,d){
   var f=S.form,m=me();
+  if(/^(dsubmit|tgsave|dissuedone|dcfgsave)$/.test(a)){try{await sb.auth.getSession()}catch(e){}}
   switch(a){
     case 'dopen':{
       var sid=d.store,slot=d.slot,dt=vnDate(),ex=getDr(sid,dt,slot),nf;
