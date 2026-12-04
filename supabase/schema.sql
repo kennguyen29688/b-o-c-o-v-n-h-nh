@@ -63,14 +63,8 @@ create policy docs_reports_update on public.docs for update to authenticated
   with check (coll = 'reports' and data ->> 'staffId' = public.my_staff_id());
 
 -- OM tạo phiếu QC dưới tên mình. Phản hồi, đóng lỗi, làm lại là cập nhật phiếu đã có.
--- OM chỉ gửi QC của chính mình, đúng ngày hôm nay, và trước 22:00 giờ Việt Nam.
 create policy docs_qc_insert on public.docs for insert to authenticated
-  with check (
-    coll = 'qc'
-    and data ->> 'omId' = public.my_staff_id()
-    and (now() at time zone 'Asia/Ho_Chi_Minh')::time < '22:00'::time
-    and data ->> 'date' = to_char(now() at time zone 'Asia/Ho_Chi_Minh', 'YYYY-MM-DD')
-  );
+  with check (coll = 'qc' and data ->> 'omId' = public.my_staff_id());
 create policy docs_qc_update on public.docs for update to authenticated
   using (coll = 'qc' and public.my_staff_id() is not null)
   with check (coll = 'qc');
@@ -80,3 +74,49 @@ do $$ begin
   alter publication supabase_realtime add table public.docs;
 exception when duplicate_object then null;
 end $$;
+
+-- ===== Báo cáo ngày theo cửa hàng (dr: báo cáo, di: việc tồn, tg: chỉ tiêu tuần) + kho ảnh =====
+create or replace function public.vn_today() returns text
+language sql stable as $$ select to_char(now() at time zone 'Asia/Ho_Chi_Minh','YYYY-MM-DD') $$;
+
+create or replace function public.stamp_dr() returns trigger
+language plpgsql as $$
+begin
+  if new.coll = 'dr' then
+    if tg_op = 'INSERT' then
+      new.data := jsonb_set(new.data, '{serverAt}', to_jsonb(to_char(now() at time zone 'utc','YYYY-MM-DD"T"HH24:MI:SS"Z"')));
+    else
+      new.data := jsonb_set(jsonb_set(new.data, '{serverAt}', coalesce(old.data->'serverAt', to_jsonb(to_char(now() at time zone 'utc','YYYY-MM-DD"T"HH24:MI:SS"Z"')))), '{editedAt}', to_jsonb(to_char(now() at time zone 'utc','YYYY-MM-DD"T"HH24:MI:SS"Z"')));
+    end if;
+  end if;
+  return new;
+end $$;
+drop trigger if exists trg_stamp_dr on public.docs;
+create trigger trg_stamp_dr before insert or update on public.docs for each row execute function public.stamp_dr();
+
+drop policy if exists docs_dr_insert on public.docs;
+drop policy if exists docs_dr_update on public.docs;
+drop policy if exists docs_di_ins on public.docs;
+drop policy if exists docs_di_upd on public.docs;
+create policy docs_dr_insert on public.docs for insert to authenticated
+  with check (coll = 'dr' and data->>'staffId' = public.my_staff_id() and data->>'date' = public.vn_today());
+create policy docs_dr_update on public.docs for update to authenticated
+  using (coll = 'dr' and data->>'staffId' = public.my_staff_id() and data->>'date' = public.vn_today())
+  with check (coll = 'dr' and data->>'staffId' = public.my_staff_id() and data->>'date' = public.vn_today());
+create policy docs_di_ins on public.docs for insert to authenticated
+  with check (coll in ('di','tg') and public.my_staff_id() is not null);
+create policy docs_di_upd on public.docs for update to authenticated
+  using (coll in ('di','tg') and public.my_staff_id() is not null)
+  with check (coll in ('di','tg'));
+
+insert into storage.buckets (id,name,public,file_size_limit,allowed_mime_types)
+values ('photos','photos',false,5242880,array['image/jpeg','image/png','image/webp'])
+on conflict (id) do nothing;
+drop policy if exists photos_ins on storage.objects;
+drop policy if exists photos_sel on storage.objects;
+create policy photos_ins on storage.objects for insert to authenticated
+  with check (bucket_id='photos' and (public.is_ceo() or public.my_staff_id() is not null));
+create policy photos_sel on storage.objects for select to authenticated
+  using (bucket_id='photos' and (public.is_ceo() or public.my_staff_id() is not null));
+
+update public.docs set data = jsonb_set(data,'{perms,AM}','["weekly"]'::jsonb) where coll='config' and id='app' and data->'perms' ? 'AM';

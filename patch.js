@@ -130,7 +130,7 @@ act=async function(a,d){
     try{
       const docs=await fetchAllDocs(),stamp=ymd();
       if(a==='exportjson')saveBlob(new Blob([JSON.stringify({app:'bao-cao-van-hanh',exportedAt:new Date().toISOString(),docs},null,1)],{type:'application/json'}),'SaoLuu_BGV_'+stamp+'.json');
-      else{const X=await loadXlsx();X.writeFile(buildBook(X,docs),'BaoCao_BGV_'+stamp+'.xlsx')}
+      else{const X=await loadXlsx();const wb=buildBook(X,docs);for(const h of (window.__exportHooks||[])){try{await h(X,wb,docs)}catch(e){console.warn('export hook',e)}}X.writeFile(wb,'BaoCao_BGV_'+stamp+'.xlsx')}
       try{localStorage.setItem('lastExport',new Date().toISOString())}catch(e){}
       toast('Đã tải file về máy');render();
     }catch(e){toast('Không xuất được: '+((e&&e.message)||'lỗi không rõ'))}

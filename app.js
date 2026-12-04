@@ -91,7 +91,7 @@ function makeDB(sb){
   const split=p=>{const i=p.indexOf('/');return [p.slice(0,i),p.slice(i+1)]};
   const wrap=r=>({id:r.id,exists:true,data:()=>r.data});
   const none=id=>({id,exists:false,data:()=>undefined});
-  async function fetchColl(coll){const {data,error}=await sb.from(T).select('id,data').eq('coll',coll).limit(2000);if(error)throw error;return data||[]}
+  async function fetchColl(coll){const {data,error}=await sb.from(T).select('id,data').eq('coll',coll).order('updated_at',{ascending:false}).limit(2000);if(error)throw error;return data||[]}
   async function fetchOne(coll,id){const {data,error}=await sb.from(T).select('id,data').eq('coll',coll).eq('id',id).maybeSingle();if(error)throw error;return data}
   async function run(o){try{await o.fn()}catch(e){if(o.err)o.err(e)}}
   function sub(coll,fn,err){const o={coll,fn,err};subs.push(o);run(o);return()=>{const i=subs.indexOf(o);if(i>=0)subs.splice(i,1)}}
