@@ -245,6 +245,7 @@ var _viewHome=viewHome;
 viewHome=function(){
   if(S.tab==='daily')return viewDaily();
   var h=_viewHome();
+  if(role()==='OM')return h+omAmSection();
   if(role()!=='CEO')return h;
   var k='<h2>Lỗi cần chú ý</h2>',i=h.indexOf(k),c=homeStats();
   return i>=0?h.slice(0,i)+c+h.slice(i):h+c;
@@ -384,6 +385,24 @@ function homeStats(){
     return '<tr><td>'+esc(st.name)+'</td>'+tds.join('')+'<td><b>'+(Math.round(sum/1e5)/10).toLocaleString('vi-VN')+'</b></td><td>'+(sg>0?Math.round(sum/sg*100)+'%':'—')+'</td></tr>';
   }).join('');
   h+='<div class="card" style="margin-top:12px"><b>Doanh thu 7 ngày đến '+esc(fd(dt))+' (triệu đồng)</b><div style="overflow-x:auto;margin-top:8px"><table class="dtb" style="width:100%;min-width:620px"><thead><tr><th style="text-align:left">Cửa hàng</th>'+days.map(function(d){return '<th>'+esc(d.slice(8)+'/'+d.slice(5,7))+'</th>'}).join('')+'<th>Tổng</th><th>% CT</th></tr></thead><tbody>'+r7+'<tr><td><b>Toàn hệ thống</b></td>'+colTot.map(function(t){return '<td><b>'+(Math.round(t/1e5)/10).toLocaleString('vi-VN')+'</b></td>'}).join('')+'<td><b>'+(Math.round(gT/1e5)/10).toLocaleString('vi-VN')+'</b></td><td>'+(gG>0?Math.round(gT/gG*100)+'%':'—')+'</td></tr></tbody></table></div><div class="muted small" style="margin-top:6px">Cột ngày là ngày nộp báo cáo. % CT so với chỉ tiêu của các ngày đã có báo cáo.</div></div>';
+  return h;
+}
+
+/* ---- Tổng quan (OM): báo cáo ngày, tuần, tháng của các AM ---- */
+function omAmSection(){
+  var ams=S.staff.filter(function(x){return x.role==='AM'});
+  var h='<h2>Báo cáo của các AM</h2>';
+  if(!ams.length)return h+'<div class="empty">Chưa có AM nào.</div>';
+  h+=homeStats();
+  ['weekly','monthly'].forEach(function(t){
+    var req=(S.cfg.perms.AM||[]).indexOf(t)>=0,per=periodOf(t);
+    if(!req){h+='<div class="card" style="margin-top:12px"><b>'+TYPE_LABEL[t]+'</b><div class="small muted" style="margin-top:6px">AM chưa được giao loại báo cáo này. CEO bật trong Quản trị, mục "Ai phải nộp loại báo cáo nào".</div></div>';return}
+    var done=ams.filter(function(a){return hasReport(t,a.id)}),miss=ams.filter(function(a){return !hasReport(t,a.id)});
+    h+='<div class="card" style="margin-top:12px"><div class="row between"><b>'+TYPE_LABEL[t]+' của AM</b><span class="small muted">'+esc(periodLabel(t,per))+'</span></div><div class="row between small" style="margin:8px 0 6px"><span>Đã nộp '+done.length+'/'+ams.length+'</span></div><div class="bar"><i style="width:'+(done.length/ams.length*100)+'%"></i></div>'+
+      (miss.length?'<div class="chips" style="margin-top:10px">'+miss.map(function(a){return '<span class="chip err">'+esc(a.name)+'</span>'}).join('')+'</div>':'<div class="small" style="margin-top:8px;color:var(--ok)">Đủ báo cáo.</div>')+'</div>';
+    var list=S.reports.filter(function(x){return x.type===t&&x.period===per&&ams.some(function(a){return a.id===x.staffId})});
+    h+=list.map(function(x){return reportCard(x,true)}).join('');
+  });
   return h;
 }
 
