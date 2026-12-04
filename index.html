@@ -7,15 +7,15 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
-<meta name="theme-color" content="#17130D">
+<meta name="theme-color" content="#14100A">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="BC vận hành">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
 <style>
 /* Layout: ứng dụng một cột, ưu tiên điện thoại; thanh điều hướng dưới, quản trị ở góc trên */
-:root{color-scheme:light;--bg:#FFF3D6;--surface:#FFFDF6;--fg:#17130D;--muted:#6B5A3A;--line:#EBD7A6;--accent:#F7A41D;--accent-fg:#17130D;--accent-soft:#FFE2A0;--ok:#1F5FBF;--ok-fg:#FFFFFF;--ok-soft:#DCE8FA;--warn:#8A4B00;--warn-soft:#FFE0A3;--bad:#C4261B;--bad-fg:#FFFFFF;--bad-soft:#FBDAD5;--ink:#17130D;--ink-fg:#FFF3D6;--ink-muted:#D9BF86;--font:'Be Vietnam Pro',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14100A;--surface:#1F1910;--fg:#FFF1D0;--muted:#C7AE7A;--line:#3A2F1C;--accent:#FFB020;--accent-fg:#17130D;--accent-soft:#3D2C08;--ok:#6AA3F5;--ok-fg:#0B1A33;--ok-soft:#14284A;--warn:#FFC24D;--warn-soft:#3D2E0C;--bad:#FF7B6B;--bad-fg:#2A0B07;--bad-soft:#44201B;--ink:#0A0805;--ink-fg:#FFF1D0;--ink-muted:#C7AE7A;color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#14100A;--surface:#1F1910;--fg:#FFF1D0;--muted:#C7AE7A;--line:#3A2F1C;--accent:#FFB020;--accent-fg:#17130D;--accent-soft:#3D2C08;--ok:#6AA3F5;--ok-fg:#0B1A33;--ok-soft:#14284A;--warn:#FFC24D;--warn-soft:#3D2E0C;--bad:#FF7B6B;--bad-fg:#2A0B07;--bad-soft:#44201B;--ink:#0A0805;--ink-fg:#FFF1D0;--ink-muted:#C7AE7A;color-scheme:dark}
+:root{color-scheme:light;--bg:#FFC21A;--surface:#FFFFFF;--fg:#14100A;--muted:#5C3D00;--line:#F0D27A;--accent:#FFC21A;--accent-fg:#14100A;--accent-soft:#FFE9A8;--btn:#14100A;--btn-fg:#FFC21A;--ok:#1456D9;--ok-fg:#FFFFFF;--ok-soft:#D9E6FF;--warn:#A84300;--warn-soft:#FFE3B0;--bad:#E02419;--bad-fg:#FFFFFF;--bad-soft:#FFDDD9;--ink:#14100A;--ink-fg:#FFF4D6;--ink-muted:#E9C766;--font:'Be Vietnam Pro',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14100A;--surface:#221A0E;--fg:#FFF4D6;--muted:#D1B574;--line:#4A3A1A;--accent:#FFC21A;--accent-fg:#14100A;--accent-soft:#4A3608;--btn:#FFC21A;--btn-fg:#14100A;--ok:#6AA3F5;--ok-fg:#0B1A33;--ok-soft:#14284A;--warn:#FFB347;--warn-soft:#44300C;--bad:#FF6B5B;--bad-fg:#2A0B07;--bad-soft:#4A1F1A;--ink:#000000;--ink-fg:#FFF4D6;--ink-muted:#D1B574;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#14100A;--surface:#221A0E;--fg:#FFF4D6;--muted:#D1B574;--line:#4A3A1A;--accent:#FFC21A;--accent-fg:#14100A;--accent-soft:#4A3608;--btn:#FFC21A;--btn-fg:#14100A;--ok:#6AA3F5;--ok-fg:#0B1A33;--ok-soft:#14284A;--warn:#FFB347;--warn-soft:#44300C;--bad:#FF6B5B;--bad-fg:#2A0B07;--bad-soft:#4A1F1A;--ink:#000000;--ink-fg:#FFF4D6;--ink-muted:#D1B574;color-scheme:dark}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html{-webkit-text-size-adjust:100%}
@@ -88,6 +88,18 @@ nav#nav .badge{position:absolute;top:2px;right:calc(50% - 26px);background:var(-
 @media (max-width:480px){.grid2{grid-template-columns:1fr}}
 .tbl{display:grid;gap:8px;align-items:center}
 @media (prefers-reduced-motion:no-preference){.card{transition:border-color .15s}}
+
+/* Giao diện năng lượng: vàng cam chủ đạo, đen, đỏ nhấn, xanh dương */
+.btn.primary{background:var(--btn);color:var(--btn-fg);border-color:var(--btn)}
+:focus-visible{outline-color:var(--ink)!important}
+.card{box-shadow:0 2px 0 rgba(20,16,10,.14)}
+header.top{border-bottom:4px solid var(--bad)}
+header.top .brand{color:var(--accent)}
+header.top .brand small{color:var(--ink-fg)}
+nav#nav{background:var(--ink);border-top:0}
+nav#nav button{color:var(--ink-muted)}
+nav#nav button.on{background:var(--accent);color:var(--accent-fg);box-shadow:none}
+h2{font-weight:800}
 </style>
 </head>
 <body>
