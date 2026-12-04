@@ -7,12 +7,14 @@ var SLOTS={
   rev:{name:'Doanh thu hôm qua',dl:'12:00',hint:'Nộp trước 12:00'},
   pm:{name:'Khung chiều',dl:'17:30',hint:'Nộp trước 17:30'}
 };
-var ITEMS={
+var DEFAULT_ITEMS={
   am:[['a1','Checklist 6h đã làm đủ, có hình'],['a2','Vệ sinh'],['a3','Tủ kính'],['a4','Đèn tủ kính'],['a5','Nhân sự đủ theo ca'],['a6','App bán hàng nhận đơn'],['a7','Món và nguyên liệu đủ (ghi món thiếu nếu không đạt)'],['a8','Bảo quản và hạn sử dụng']],
   pm:[['p1','Checklist 16h30 đã làm đủ, có hình'],['p2','Vệ sinh'],['p3','Nhân sự đủ theo ca'],['p4','App bán hàng nhận đơn'],['p5','Món và nguyên liệu đủ (ghi món thiếu nếu không đạt)'],['p6','Thái độ nhân viên (ghi phản ánh của khách nếu có)'],['p7','Chất lượng món'],['p8','Ra món nhanh, không ùn đơn']]
 };
 var DAYN=['Thứ 2','Thứ 3','Thứ 4','Thứ 5','Thứ 6','Thứ 7','Chủ nhật'];
-var D={dr:[],di:[],tg:[],ready:false,day:null};
+var ITEMS={};
+var D={dr:[],di:[],tg:[],ready:false,day:null,cfg:null};
+function items(slot){var c=D.cfg&&D.cfg[slot];return (c&&c.length?c:DEFAULT_ITEMS[slot]).map(function(x){return Array.isArray(x)?x:[x.id,x.label]})}
 var PH={};
 
 /* ---- thời gian theo giờ Việt Nam ---- */
@@ -52,7 +54,9 @@ async function sync(){
     var a=await sb.from('docs').select('id,data').eq('coll','dr').gte('data->>date',cut).limit(4000);
     var b=await sb.from('docs').select('id,data').eq('coll','di').order('updated_at',{ascending:false}).limit(1500);
     var c=await sb.from('docs').select('id,data').eq('coll','tg').gte('data->>week',addD(cut,-7)).limit(1500);
+    var g=await sb.from('docs').select('data').eq('coll','config').eq('id','daily').maybeSingle();
     if(a.error||b.error||c.error)throw (a.error||b.error||c.error);
+    D.cfg=g.data&&g.data.data?g.data.data:null;
     D.dr=(a.data||[]).map(function(r){var x=r.data;x.id=r.id;return x});
     D.di=(b.data||[]).map(function(r){var x=r.data;x.id=r.id;return x});
     D.tg=(c.data||[]).map(function(r){var x=r.data;x.id=r.id;return x});
@@ -169,7 +173,7 @@ function viewDaily(){
 
 function yn(f,id,ro){
   var it=f.items[id]||{v:null,note:''};
-  var lab=(ITEMS[f.slot].find(function(x){return x[0]===id})||[])[1];
+  var lab=((f.itemList||items(f.slot)).find(function(x){return x[0]===id})||[])[1];
   var btn=function(v,t,c){return '<button class="'+c+' '+(it.v===v?'on':'')+'" '+(ro?'disabled':'data-act="dyn" data-id="'+id+'" data-v="'+v+'"')+'>'+t+'</button>'};
   var h='<div class="card" style="margin-top:10px"><b>'+esc(lab)+'</b><div class="yn" style="margin-top:8px">'+btn('ok','Đạt','y')+btn('bad','Không đạt','n')+btn('na','Không áp dụng','')+'</div>';
   if(it.v==='bad'){
@@ -193,7 +197,7 @@ function drForm(){
     else h+='<label class="f" for="rv_reason">Nguyên nhân nếu dưới chỉ tiêu</label><textarea id="rv_reason" data-k="form.rev.reason">'+esc(f.rev.reason||'')+'</textarea>';
     h+='</div>';
   }else{
-    h+=ITEMS[f.slot].map(function(x){return yn(f,x[0],ro)}).join('');
+    h+=(f.itemList||items(f.slot)).map(function(x){return yn(f,x[0],ro)}).join('');
     if(f.slot==='pm'){
       var tx=function(k,l,id){return '<label class="f" for="'+id+'">'+l+'</label>'+(ro?'<div>'+esc(f.extra[k]||'—')+'</div>':'<textarea id="'+id+'" data-k="form.extra.'+k+'">'+esc(f.extra[k]||'')+'</textarea>')};
       h+='<div class="card" style="margin-top:10px">'+tx('soldout','Món hết (món và giờ hết)','dx1')+tx('waste','Hàng hủy (món, số lượng, lý do)','dx2')+'</div>';
@@ -252,11 +256,11 @@ act=async function(a,d){
     case 'dopen':{
       var sid=d.store,slot=d.slot,dt=vnDate(),ex=getDr(sid,dt,slot),nf;
       if(ex){nf=clone(ex);nf.kind='dr';nf.ro=false;nf.newIssues=[];nf.photos=nf.photos||[];nf.extra=nf.extra||{};nf.rev=nf.rev||{};
-        var items={};(ITEMS[slot]||[]).forEach(function(x){items[x[0]]={v:null,note:''}});(ex.items||[]).forEach(function(i){items[i.id]={v:i.v,note:i.note||''}});nf.items=items}
+        var il=items(slot).slice(),itm={};il.forEach(function(x){itm[x[0]]={v:null,note:''}});(ex.items||[]).forEach(function(i){if(!itm[i.id])il.push([i.id,i.l]);itm[i.id]={v:i.v,note:i.note||''}});nf.items=itm;nf.itemList=il}
       else{
-        var items2={};(ITEMS[slot]||[]).forEach(function(x){items2[x[0]]={v:null,note:''}});
+        var items2={};items(slot).forEach(function(x){items2[x[0]]={v:null,note:''}});
         var rd=addD(dt,-1);
-        nf={kind:'dr',storeId:sid,slot:slot,date:dt,items:items2,extra:{},photos:[],note:'',newIssues:[],rev:{counter:'',app:'',reason:''},revDate:rd};
+        nf={kind:'dr',itemList:items(slot),storeId:sid,slot:slot,date:dt,items:items2,extra:{},photos:[],note:'',newIssues:[],rev:{counter:'',app:'',reason:''},revDate:rd};
       }
       nf.revDate=addD(dt,-1);
       if(slot==='rev')nf.rev.target=targetFor(sid,nf.revDate);
@@ -265,7 +269,7 @@ act=async function(a,d){
     case 'dview':{
       var r=getDr(d.store,d.date,d.slot);if(!r)return;
       var v=clone(r);v.kind='dr';v.ro=true;v.photos=v.photos||[];v.extra=v.extra||{};v.rev=v.rev||{};v.revDate=addD(v.date,-1);
-      var it={};(v.items||[]).forEach(function(i){it[i.id]={v:i.v,note:i.note}});v.items=it;
+      var it={};(v.items||[]).forEach(function(i){it[i.id]={v:i.v,note:i.note}});v.itemList=(v.items||[]).map(function(i){return [i.id,i.l]});v.items=it;
       S.form=v;window.scrollTo(0,0);return render();
     }
     case 'dyn':if(f&&f.kind==='dr'){f.items[d.id].v=d.v;return render()}break;
@@ -284,7 +288,7 @@ act=async function(a,d){
         tot=num(f.rev.counter)+num(f.rev.app);
         if(!miss&&num(f.rev.target)>0&&tot<num(f.rev.target)&&!String(f.rev.reason||'').trim())miss='Dưới chỉ tiêu, hãy ghi nguyên nhân';
       }else{
-        var its=ITEMS[f.slot];
+        var its=f.itemList||items(f.slot);
         for(var i=0;i<its.length;i++){var x=f.items[its[i][0]];
           if(!x||!x.v){miss='Chưa chọn: '+its[i][1];break}
           if(x.v==='bad'&&!String(x.note||'').trim()){miss='Ghi mô tả vấn đề: '+its[i][1];break}}
@@ -294,7 +298,7 @@ act=async function(a,d){
       if(miss){toast(miss);return}
       var doc={storeId:f.storeId,storeName:storeName(f.storeId),date:f.date,slot:f.slot,staffId:m.id,staffName:m.name,photos:f.photos,note:f.note||'',extra:f.extra||{}};
       if(f.slot==='rev'){doc.revDate=f.revDate;doc.rev={counter:num(f.rev.counter),app:num(f.rev.app),total:tot,target:num(f.rev.target),pct:num(f.rev.target)>0?Math.round(tot/num(f.rev.target)*1000)/10:null,reason:f.rev.reason||''}}
-      else doc.items=ITEMS[f.slot].map(function(x){var v=f.items[x[0]];return {id:x[0],l:x[1],v:v.v,note:v.v==='bad'?v.note:''}});
+      else doc.items=(f.itemList||items(f.slot)).map(function(x){var v=f.items[x[0]];return {id:x[0],l:x[1],v:v.v,note:v.v==='bad'?v.note:''}});
       var id=f.storeId+'_'+f.date+'_'+f.slot;
       var r=await sb.from('docs').upsert({coll:'dr',id:id,data:doc,updated_at:new Date().toISOString()},{onConflict:'coll,id'});
       if(r.error)throw r.error;
@@ -304,6 +308,22 @@ act=async function(a,d){
         var r2=await sb.from('docs').insert(rows);if(r2.error)throw r2.error;
       }
       S.form=null;S.tab='daily';toast('Đã gửi '+SLOTS[f.slot].name.toLowerCase());await sync();
+    });
+    case 'dcfgadd':if(S.dailyDraft){S.dailyDraft[d.slot].push({id:'x'+id8(),label:''});return render()}break;
+    case 'dcfgdel':if(S.dailyDraft){S.dailyDraft[d.slot].splice(Number(d.i),1);return render()}break;
+    case 'dcfgup':if(S.dailyDraft){var ar=S.dailyDraft[d.slot],i2=Number(d.i);if(i2>0){var tmp=ar[i2];ar[i2]=ar[i2-1];ar[i2-1]=tmp}S.dirty=false;return draw()}break;
+    case 'dcfgreset':S.dailyDraft=null;return render();
+    case 'dcfgsave':if(!S.isCEO)return;return guard(async function(){
+      var dd=S.dailyDraft;if(!dd)return;var out={};
+      for(var sl of ['am','pm']){
+        var list=dd[sl].map(function(x){return {id:x.id,label:String(x.label||'').trim()}}).filter(function(x){return x.label});
+        if(!list.length){toast('Mỗi khung cần ít nhất 1 hạng mục');return}
+        out[sl]=list;
+      }
+      out.updatedAt=new Date().toISOString();
+      var r=await sb.from('docs').upsert({coll:'config',id:'daily',data:out,updated_at:new Date().toISOString()},{onConflict:'coll,id'});
+      if(r.error)throw r.error;
+      S.dailyDraft=null;toast('Đã lưu hạng mục báo cáo ngày');await sync();
     });
     case 'tgopen':{
       var w=wkStart(vnDate());
@@ -320,6 +340,26 @@ act=async function(a,d){
     });
   }
   return _act(a,d);
+};
+
+/* ---- Quản trị: sửa hạng mục báo cáo ngày ---- */
+function adminCard(){
+  if(!S.dailyDraft){S.dailyDraft={};['am','pm'].forEach(function(sl){S.dailyDraft[sl]=items(sl).map(function(x){return {id:x[0],label:x[1]}})})}
+  var h='<h2>Hạng mục báo cáo ngày</h2><div class="card"><p class="muted small">Sửa nội dung, thêm, xóa hoặc đổi thứ tự. Áp dụng cho báo cáo nộp từ lần sau. Báo cáo đã nộp giữ nguyên nội dung cũ.</p>';
+  [['am','Khung sáng (trước 7:00)'],['pm','Khung chiều (trước 17:30)']].forEach(function(p){
+    var sl=p[0];
+    h+='<div style="margin-top:12px"><b>'+p[1]+'</b>'+S.dailyDraft[sl].map(function(x,i){
+      return '<div class="row" style="gap:6px;margin-top:8px;align-items:center"><input style="flex:1;min-width:0" data-k="dailyDraft.'+sl+'.'+i+'.label" value="'+esc(x.label)+'" aria-label="Hạng mục '+(i+1)+'"><button class="btn sm" data-act="dcfgup" data-slot="'+sl+'" data-i="'+i+'" aria-label="Đưa lên">↑</button><button class="btn sm danger" data-act="dcfgdel" data-slot="'+sl+'" data-i="'+i+'" aria-label="Xóa">×</button></div>';
+    }).join('')+'<button class="btn sm" style="margin-top:8px" data-act="dcfgadd" data-slot="'+sl+'">+ Thêm hạng mục</button></div>';
+  });
+  h+='<div class="row" style="gap:8px;margin-top:14px"><button class="btn" data-act="dcfgreset">Hoàn tác</button><button class="btn primary" data-act="dcfgsave">Lưu hạng mục</button></div><p class="muted small" style="margin-top:8px">Khung doanh thu có cấu trúc riêng (quầy, app, chỉ tiêu) nên không sửa ở đây.</p></div>';
+  return h;
+}
+var _va2=viewAdmin;
+viewAdmin=function(){
+  var h=_va2(),k='<h2>Nhân sự</h2>',i=h.indexOf(k);
+  var c=adminCard();
+  return i>=0?h.slice(0,i)+c+h.slice(i):h+c;
 };
 
 /* ---- xuất Excel: thêm sheet ---- */
