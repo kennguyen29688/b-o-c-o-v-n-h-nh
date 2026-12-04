@@ -323,7 +323,7 @@ act=async function(a,d){
       out.updatedAt=new Date().toISOString();
       var r=await sb.from('docs').upsert({coll:'config',id:'daily',data:out,updated_at:new Date().toISOString()},{onConflict:'coll,id'});
       if(r.error)throw r.error;
-      S.dailyDraft=null;toast('Đã lưu hạng mục báo cáo ngày');await sync();
+      D.cfg=out;S.dailyDraft=null;toast('Đã lưu hạng mục báo cáo ngày');render();sync();
     });
     case 'tgopen':{
       var w=wkStart(vnDate());
