@@ -63,8 +63,14 @@ create policy docs_reports_update on public.docs for update to authenticated
   with check (coll = 'reports' and data ->> 'staffId' = public.my_staff_id());
 
 -- OM tạo phiếu QC dưới tên mình. Phản hồi, đóng lỗi, làm lại là cập nhật phiếu đã có.
+-- OM chỉ gửi QC của chính mình, đúng ngày hôm nay, và trước 22:00 giờ Việt Nam.
 create policy docs_qc_insert on public.docs for insert to authenticated
-  with check (coll = 'qc' and data ->> 'omId' = public.my_staff_id());
+  with check (
+    coll = 'qc'
+    and data ->> 'omId' = public.my_staff_id()
+    and (now() at time zone 'Asia/Ho_Chi_Minh')::time < '22:00'::time
+    and data ->> 'date' = to_char(now() at time zone 'Asia/Ho_Chi_Minh', 'YYYY-MM-DD')
+  );
 create policy docs_qc_update on public.docs for update to authenticated
   using (coll = 'qc' and public.my_staff_id() is not null)
   with check (coll = 'qc');
