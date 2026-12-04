@@ -15,7 +15,7 @@ var DEFAULT_ITEMS={
 var DAYN=['Thứ 2','Thứ 3','Thứ 4','Thứ 5','Thứ 6','Thứ 7','Chủ nhật'];
 var ITEMS={};
 var D={dr:[],di:[],tg:[],ready:false,day:null,cfg:null};
-function items(slot){var c=D.cfg&&D.cfg[slot];return (c&&c.length?c:DEFAULT_ITEMS[slot]).map(function(x){return Array.isArray(x)?x:[x.id,x.label]})}
+function items(slot){var c=D.cfg&&D.cfg[slot];return (c&&c.length?c:DEFAULT_ITEMS[slot]||[]).map(function(x){return Array.isArray(x)?x:[x.id,x.label]})}
 var PH={};
 
 /* ---- thời gian theo giờ Việt Nam ---- */
