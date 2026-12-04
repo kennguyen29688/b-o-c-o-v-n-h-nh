@@ -1,6 +1,4 @@
-// Điền hai giá trị lấy từ Supabase: Project Settings > API.
-// Khóa anon là khóa công khai, được bảo vệ bằng quy tắc RLS trong supabase/schema.sql.
-window.APP_CONFIG={
-  SUPABASE_URL:'https://YOUR-PROJECT.supabase.co',
-  SUPABASE_ANON_KEY:'YOUR-ANON-KEY'
+window.APP_CONFIG = {
+  SUPABASE_URL: 'https://xfrabddpyuzlxgoaimyi.supabase.co',
+  SUPABASE_ANON_KEY: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhmcmFiZGRweXV6bHhnb2FpbXlpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzNTAzMDMsImV4cCI6MjExMTkyNjMwM30.QXoMTgwGPYip0eirfz8T-5WTJc-xtWFdcW04f-pPGjQ'
 };

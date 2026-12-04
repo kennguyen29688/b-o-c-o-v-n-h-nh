@@ -13,6 +13,10 @@ create table if not exists public.docs (
 alter table public.docs enable row level security;
 alter table public.docs replica identity full;
 
+-- Cấp quyền gọi API cho người đã đăng nhập (cần khi project không tự động mở bảng mới ra API).
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on public.docs to authenticated;
+
 create or replace function public.jwt_email() returns text
 language sql stable as $$ select lower(coalesce(auth.jwt() ->> 'email', '')) $$;
 
