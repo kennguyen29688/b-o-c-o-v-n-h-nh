@@ -26,7 +26,7 @@ function ago(iso){var m=Math.max(0,Math.round((Date.now()-new Date(iso).getTime(
 
 function tasks(){
   var c=K.cfg&&K.cfg.tasks;
-  var l=(c&&c.length?c:DEF.map(function(x){return {id:x[0],due:x[1],label:x[2],since:'2000-01-01'}}));
+  var l=(c&&c.length?c:DEF.map(function(x){return {id:x[0],due:x[1],label:x[2],since:'2026-12-08'}}));
   return l.slice().sort(function(a,b){return a.due<b.due?-1:a.due>b.due?1:0});
 }
 function done(store,day,tid){return K.idx[store+'|'+day+'|'+tid]}
@@ -35,7 +35,7 @@ function hangs(store){
   var out=[],today=vnDate();
   for(var i=WIN;i>=0;i--){
     var day=addD(today,-i);
-    tasks().forEach(function(t){if((t.since||'2000-01-01')<=day&&!done(store,day,t.id)&&overdue(day,t))out.push({day:day,t:t})});
+    tasks().forEach(function(t){if((t.since||'2026-12-08')<=day&&!done(store,day,t.id)&&overdue(day,t))out.push({day:day,t:t})});
   }
   return out;
 }
@@ -161,7 +161,7 @@ function ivForm(){
 
 /* ---- Quản trị: sửa checklist ---- */
 function adminCard(){
-  if(!S.ckDraft)S.ckDraft=tasks().map(function(t){return {id:t.id,label:t.label,due:t.due,since:t.since||'2000-01-01'}});
+  if(!S.ckDraft)S.ckDraft=tasks().map(function(t){return {id:t.id,label:t.label,due:t.due,since:t.since||'2026-12-08'}});
   var h='<h2>Checklist cửa hàng</h2><div class="card"><p class="muted small" style="margin-top:0">Mỗi việc có giờ hạn riêng. Quá giờ hạn mà cửa hàng chưa tick, việc treo và báo AM, OM, CEO cho đến khi cửa hàng làm xong. Áp dụng cho tất cả cửa hàng. Việc mới thêm chỉ tính treo từ ngày thêm.</p>';
   h+=S.ckDraft.map(function(x,i){return '<div class="row" style="gap:6px;margin-top:8px;align-items:center"><input type="time" style="width:110px" data-k="ckDraft.'+i+'.due" value="'+esc(x.due)+'" aria-label="Giờ hạn"><input style="flex:1;min-width:0" data-k="ckDraft.'+i+'.label" value="'+esc(x.label)+'" aria-label="Việc '+(i+1)+'"><button class="btn sm" data-act="ckcfgup" data-i="'+i+'" aria-label="Đưa lên">↑</button><button class="btn sm danger" data-act="ckcfgdel" data-i="'+i+'" aria-label="Xóa">×</button></div>'}).join('');
   return h+'<button class="btn sm" style="margin-top:10px" data-act="ckcfgadd">+ Thêm việc</button><div class="row" style="gap:8px;margin-top:14px"><button class="btn" data-act="ckcfgreset">Hoàn tác</button><button class="btn primary" data-act="ckcfgsave">Lưu checklist</button></div></div>';
