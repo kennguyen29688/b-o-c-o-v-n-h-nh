@@ -104,6 +104,7 @@ function alertsHtml(){
   var ids=myStoreIds(),h='<h2>Cảnh báo cần xử lý</h2>';
   if(!K.ready)return h+'<div class="empty">Đang tải…</div>';
   var rows=ids.map(function(sid){return {sid:sid,l:hangs(sid)}}).filter(function(x){return x.l.length});
+  h+=matrixHtml(ids);
   h+='<div class="card'+(rows.length?'" style="border-color:var(--bad)':'')+'"><div class="row between"><b>Checklist cửa hàng đang treo</b>'+pill(rows.length?rows.length+' cửa hàng':'Không có',rows.length?'bad':'ok')+'</div>';
   if(rows.length)h+=rows.map(function(x){
     return '<div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line)"><div class="row between"><b>'+esc(storeName(x.sid))+'</b><span class="small" style="color:var(--bad)">'+x.l.length+' việc chưa làm</span></div>'+x.l.slice(0,4).map(function(y){return '<div class="small" style="margin-top:4px">• '+esc(y.t.label)+' <span class="muted">(hạn '+esc(y.t.due)+' '+esc(fd(y.day).slice(0,5))+')</span></div>'}).join('')+(x.l.length>4?'<div class="muted small">…và '+(x.l.length-4)+' việc khác</div>':'')+'</div>';
@@ -114,6 +115,33 @@ function alertsHtml(){
   h+='<div class="card" style="margin-top:12px'+(oi.length?';border-color:var(--warn)':'')+'"><div class="row between"><b>Việc tồn chưa đóng</b>'+pill(oi.length?oi.length+' việc':'Không có',oi.length?'warn':'ok')+'</div>'+
     oi.slice(0,6).map(function(i){return ivMini(i)}).join('')+(oi.length>6?'<div class="muted small" style="margin-top:8px">…và '+(oi.length-6)+' việc khác</div>':'')+
     '<div style="margin-top:10px"><button class="btn sm" data-act="tab" data-tab="iv">Mở bảng việc tồn</button></div></div>';
+  return h;
+}
+/* bảng theo khung giờ: hàng = cửa hàng, cột = giờ hạn của từng việc (hôm nay) */
+function matrixHtml(ids){
+  var today=vnDate(),ts=tasks(),m=me(),scope=m.role==='AM'?'cửa hàng bạn quản lý':'toàn hệ thống';
+  var due=ts.filter(function(t){return overdue(today,t)});
+  var h='<div class="card" style="margin-bottom:12px"><div class="row between"><b>Checklist hôm nay theo khung giờ</b><span class="small muted">'+esc(scope)+' · '+ids.length+' CH</span></div>';
+  if(!ids.length)return h+'<div class="empty">Chưa có cửa hàng nào được gán.</div></div>';
+  var last=due.length?due[due.length-1]:null;
+  if(last){
+    var miss=ids.filter(function(s){return !done(s,today,last.id)});
+    h+='<div style="margin-top:8px"><span class="small muted">Khung '+esc(last.due)+' ('+esc(last.label)+'): </span>'+(miss.length?pill(miss.length+' CH chưa xong','bad')+'<div class="small" style="margin-top:4px">'+miss.map(function(s){return esc(storeName(s))}).join(', ')+'</div>':pill('Tất cả đã xong','ok'))+'</div>';
+  }else h+='<div class="small muted" style="margin-top:8px">Chưa đến khung giờ nào hôm nay.</div>';
+  h+='<div style="overflow-x:auto;margin-top:10px"><table class="dtb"><thead><tr><th>Cửa hàng</th>'+ts.map(function(t){return '<th title="'+esc(t.label)+'" style="text-align:center">'+esc(t.due)+'</th>'}).join('')+'<th style="text-align:center">Xong</th></tr></thead><tbody>';
+  ids.map(function(s){
+    var n=ts.filter(function(t){return done(s,today,t.id)}).length;
+    var bad=ts.filter(function(t){return overdue(today,t)&&!done(s,today,t.id)}).length;
+    return {s:s,n:n,bad:bad};
+  }).sort(function(a,b){return b.bad-a.bad}).forEach(function(x){
+    h+='<tr><td>'+esc(storeName(x.s))+'</td>'+ts.map(function(t){
+      var d=done(x.s,today,t.id);
+      if(d)return '<td style="text-align:center;color:var(--ok);font-weight:700" title="Xong '+esc(vnHM(new Date(d.serverAt||d.at)))+(d.by?' · '+esc(d.by):'')+'">'+(isLate(d)?'✓!':'✓')+'</td>';
+      if(overdue(today,t))return '<td style="text-align:center;color:var(--bad);font-weight:700" title="Quá hạn, chưa làm">✗</td>';
+      return '<td style="text-align:center" class="muted">·</td>';
+    }).join('')+'<td style="text-align:center'+(x.bad?';color:var(--bad);font-weight:700':'')+'">'+x.n+'/'+ts.length+'</td></tr>';
+  });
+  h+='</tbody></table></div><div class="muted small" style="margin-top:6px">✓ xong · ✓! xong trễ · ✗ quá hạn chưa làm · · chưa đến giờ. Cửa hàng trễ nhiều nhất xếp trên.</div></div>';
   return h;
 }
 function ivMini(i){
