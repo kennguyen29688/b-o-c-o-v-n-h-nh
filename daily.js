@@ -211,7 +211,7 @@ function drForm(){
   if(oi.length||!ro){
     h+='<div class="card" style="margin-top:10px"><b>Việc tồn của cửa hàng</b>';
     if(!oi.length)h+='<div class="muted small" style="margin-top:6px">Không có việc tồn</div>';
-    h+=oi.map(function(i){return '<div class="row between" style="align-items:center;gap:8px;margin-top:8px"><div class="small" style="min-width:0">'+esc(i.text)+(i.solution?'<div class="muted">Giải pháp: '+esc(i.solution)+'</div>':'')+(i.due?'<div class="muted">Hạn '+esc(fd(i.due))+'</div>':'')+'</div>'+(ro?'':'<button class="btn sm ok" data-act="dissuedone" data-id="'+esc(i.id)+'">Đã xong</button>')+'</div>'}).join('');
+    h+=oi.map(function(i){return '<div class="row between" style="align-items:center;gap:8px;margin-top:8px"><div class="small" style="min-width:0">'+esc(i.text)+(i.solution?'<div class="muted">Giải pháp: '+esc(i.solution)+'</div>':'')+(i.due?'<div class="muted">Hạn '+esc(fd(i.due))+'</div>':'')+'</div>'+(ro||!(i.staffId===me().id||role()==='CEO')?'':'<button class="btn sm ok" data-act="dissuedone" data-id="'+esc(i.id)+'">Đã xong</button>')+'</div>'}).join('');
     h+='</div>';
   }
   if(!ro){

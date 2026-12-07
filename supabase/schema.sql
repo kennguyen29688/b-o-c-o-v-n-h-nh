@@ -120,3 +120,53 @@ create policy photos_sel on storage.objects for select to authenticated
   using (bucket_id='photos' and (public.is_ceo() or public.my_staff_id() is not null));
 
 update public.docs set data = jsonb_set(data,'{perms,AM}','["weekly"]'::jsonb) where coll='config' and id='app' and data->'perms' ? 'AM';
+
+-- ===== Tài khoản cửa hàng: checklist (ck), xác nhận việc tồn (di) =====
+create or replace function public.my_store_id() returns text
+language sql stable security definer set search_path = public as $$
+  select data->>'storeId' from public.docs
+  where coll='staff' and data->>'role'='CH' and coalesce(data->>'email','')<>'' and lower(data->>'email')=public.jwt_email()
+  limit 1
+$$;
+
+create or replace function public.stamp_dr() returns trigger
+language plpgsql as $$
+declare ts text := to_char(now() at time zone 'utc','YYYY-MM-DD"T"HH24:MI:SS"Z"');
+begin
+  if new.coll in ('dr','ck') then
+    if tg_op = 'INSERT' then
+      new.data := jsonb_set(new.data, '{serverAt}', to_jsonb(ts));
+    else
+      new.data := jsonb_set(new.data, '{serverAt}', coalesce(old.data->'serverAt', to_jsonb(ts)));
+      if new.coll = 'dr' then new.data := jsonb_set(new.data, '{editedAt}', to_jsonb(ts)); end if;
+    end if;
+  end if;
+  return new;
+end $$;
+
+create or replace function public.guard_di() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.coll='di' and tg_op='UPDATE'
+     and coalesce(new.data->>'status','')='done' and coalesce(old.data->>'status','')<>'done' then
+    if not (public.is_ceo() or old.data->>'staffId' = public.my_staff_id()) then
+      raise exception 'Chỉ người tạo việc mới được xác nhận hoàn thành';
+    end if;
+  end if;
+  return new;
+end $$;
+drop trigger if exists trg_guard_di on public.docs;
+create trigger trg_guard_di before update on public.docs for each row execute function public.guard_di();
+
+drop policy if exists docs_ck_ins on public.docs;
+drop policy if exists docs_ck_upd on public.docs;
+drop policy if exists docs_ck_del on public.docs;
+create policy docs_ck_ins on public.docs for insert to authenticated
+  with check (coll='ck' and data->>'storeId'=public.my_store_id()
+    and data->>'date' between to_char((now() at time zone 'Asia/Ho_Chi_Minh')::date-3,'YYYY-MM-DD') and public.vn_today());
+create policy docs_ck_upd on public.docs for update to authenticated
+  using (coll='ck' and data->>'storeId'=public.my_store_id())
+  with check (coll='ck' and data->>'storeId'=public.my_store_id()
+    and data->>'date' between to_char((now() at time zone 'Asia/Ho_Chi_Minh')::date-3,'YYYY-MM-DD') and public.vn_today());
+create policy docs_ck_del on public.docs for delete to authenticated
+  using (coll='ck' and data->>'storeId'=public.my_store_id() and data->>'date'=public.vn_today());
