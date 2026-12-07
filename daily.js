@@ -356,7 +356,7 @@ act=async function(a,d){
 /* ---- Tổng quan (CEO): thống kê báo cáo ngày ---- */
 function homeStats(){
   var dt=day(),stores=S.cfg.stores,N=stores.length,now=vnDate();
-  var h='<div class="card"><div class="row between" style="align-items:center;gap:8px"><b>Báo cáo ngày cửa hàng</b><input id="hday" type="date" value="'+esc(dt)+'" min="'+esc(addD(now,-44))+'" max="'+esc(now)+'" style="max-width:160px" aria-label="Chọn ngày"></div>';
+  var h='<div class="card"><div class="row between" style="align-items:center;gap:8px"><b>Checklist ngày AM</b><input id="hday" type="date" value="'+esc(dt)+'" min="'+esc(addD(now,-44))+'" max="'+esc(now)+'" style="max-width:160px" aria-label="Chọn ngày"></div>';
   if(!D.ready)return h+'<div class="muted small" style="margin-top:8px">Đang tải…</div></div>';
   if(!N)return h+'<div class="muted small" style="margin-top:8px">Chưa có cửa hàng.</div></div>';
   ['am','rev','pm'].forEach(function(s){

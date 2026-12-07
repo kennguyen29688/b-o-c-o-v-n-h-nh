@@ -121,7 +121,7 @@ function alertsHtml(){
 function matrixHtml(ids){
   var today=vnDate(),ts=tasks(),m=me(),scope=m.role==='AM'?'cửa hàng bạn quản lý':'toàn hệ thống';
   var due=ts.filter(function(t){return overdue(today,t)});
-  var h='<div class="card" style="margin-bottom:12px"><div class="row between"><b>Checklist hôm nay theo khung giờ</b><span class="small muted">'+esc(scope)+' · '+ids.length+' CH</span></div>';
+  var h='<div class="card" style="margin-bottom:12px"><div class="row between"><b>Checklist CH theo khung giờ</b><span class="small muted">'+esc(scope)+' · '+ids.length+' CH</span></div>';
   if(!ids.length)return h+'<div class="empty">Chưa có cửa hàng nào được gán.</div></div>';
   var last=due.length?due[due.length-1]:null;
   if(last){
