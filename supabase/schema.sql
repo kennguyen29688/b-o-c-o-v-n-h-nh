@@ -170,3 +170,10 @@ create policy docs_ck_upd on public.docs for update to authenticated
     and data->>'date' between to_char((now() at time zone 'Asia/Ho_Chi_Minh')::date-3,'YYYY-MM-DD') and public.vn_today());
 create policy docs_ck_del on public.docs for delete to authenticated
   using (coll='ck' and data->>'storeId'=public.my_store_id() and data->>'date'=public.vn_today());
+
+-- Cho phép cửa hàng/AM gửi phản hồi lỗi QC: app ghi bằng upsert nên cần cho "insert" lên phiếu đã tồn tại.
+create or replace function public.qc_exists(p text) returns boolean
+language sql stable security definer set search_path = public as $$ select exists(select 1 from public.docs where coll='qc' and id=p) $$;
+drop policy if exists docs_qc_upsert on public.docs;
+create policy docs_qc_upsert on public.docs for insert to authenticated
+  with check (coll='qc' and public.my_staff_id() is not null and public.qc_exists(id));
