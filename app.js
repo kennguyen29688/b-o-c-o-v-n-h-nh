@@ -450,7 +450,11 @@ const lines=t=>String(t||'').split('\n').map(x=>x.trim()).filter(Boolean);
 
 async function act(a,d){
   if(a==='login')return doLogin();
-  if(a==='signout'){await sb.auth.signOut();location.reload();return}
+  if(a==='signout'){
+    try{await Promise.race([sb.auth.signOut({scope:'local'}),new Promise(r=>setTimeout(r,2500))])}catch(e){}
+    try{Object.keys(localStorage).filter(k=>/^sb-.*-auth-token/.test(k)).forEach(k=>localStorage.removeItem(k))}catch(e){}
+    try{Object.keys(sessionStorage).filter(k=>/^sb-/.test(k)).forEach(k=>sessionStorage.removeItem(k))}catch(e){}
+    location.replace(location.pathname);return}
   const m=me();
   if(a==='tab'){S.tab=d.tab;S.form=null;if(d.tab!=='admin')S.draftCfg=null;return render()}
   if(a==='admin'){S.tab='admin';S.form=null;S.draftCfg=clone(S.cfg);return render()}
