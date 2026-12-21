@@ -79,13 +79,21 @@ function tasks(){
 }
 function done(store,day,tid){return K.idx[store+'|'+day+'|'+tid]}
 function overdue(day,t){var now=vnDate();return day<now||(day===now&&vnHM(new Date())>t.due)}
+var LOCK_H=12;
+function lockAt(day,t){return new Date(day+'T'+t.due+':00+07:00').getTime()+LOCK_H*3600000}
+function isLocked(day,t){return Date.now()>lockAt(day,t)}
 function hangs(store){
   var out=[],today=vnDate();
   for(var i=WIN;i>=0;i--){
     var day=addD(today,-i);
-    tasks().forEach(function(t){if((t.since||'2026-12-08')<=day&&!done(store,day,t.id)&&overdue(day,t))out.push({day:day,t:t})});
+    tasks().forEach(function(t){if((t.since||'2026-12-08')<=day&&!done(store,day,t.id)&&overdue(day,t)&&!isLocked(day,t))out.push({day:day,t:t})});
   }
   return out;
+}
+function lockedCount(store){
+  var n=0,today=vnDate();
+  for(var i=WIN;i>=0;i--){var day=addD(today,-i);tasks().forEach(function(t){if((t.since||'2026-12-08')<=day&&!done(store,day,t.id)&&isLocked(day,t))n++})}
+  return n;
 }
 function isLate(doc){
   if(!doc||!doc.serverAt)return false;var t=new Date(doc.serverAt);if(isNaN(t))return false;
@@ -150,6 +158,8 @@ function ckBody(store){
   if(old.length){
     h+='<div class="card" style="margin-top:12px;border-color:var(--bad)"><b style="color:var(--bad)">Việc treo từ hôm trước ('+old.length+')</b><div class="muted small">Làm xong bấm tick. Quản lý vẫn thấy cảnh báo cho đến khi xong.</div>'+old.map(function(x){return row(store,x.day,x.t,true)}).join('')+'</div>';
   }
+  var lkn=lockedCount(store);
+  if(lkn)h+='<div class="muted small" style="margin-top:10px">Có '+lkn+' việc quá '+LOCK_H+' giờ chưa làm đã bị khóa và tính vào báo cáo tháng.</div>';
   h+='<div class="card" style="margin-top:12px"><div class="row between small"><b>Tiến độ</b><span>'+nd+'/'+ts.length+'</span></div><div class="bar" style="margin:8px 0 4px"><i style="width:'+(ts.length?nd/ts.length*100:0)+'%"></i></div>'+groups(ts).map(function(g){
     var n=g.l.filter(function(t){return done(store,today,t.id)}).length,od=overdue(today,g.l[0]),ok=n===g.l.length;
     return '<div style="margin-top:14px"><div class="row between" style="align-items:center"><b>'+esc(g.name)+'</b>'+pill(ok?'Xong '+n+'/'+g.l.length:(od?'Quá hạn '+n+'/'+g.l.length:'Hạn '+g.l[0].due+' · '+n+'/'+g.l.length),ok?'ok':(od?'bad':''))+'</div>'+g.l.map(function(t){return row(store,today,t,false)}).join('')+'</div>';
@@ -158,9 +168,9 @@ function ckBody(store){
 }
 function groups(ts){var o=[],m={};ts.forEach(function(t){var k=t.grp||t.due;if(!m[k]){m[k]={name:k,l:[]};o.push(m[k])}m[k].l.push(t)});return o}
 function row(store,day,t,showDay){
-  var d=done(store,day,t.id),od=overdue(day,t),late=d&&isLate(d);
-  var st=d?(late?pill('Xong trễ '+vnHM(new Date(d.serverAt||d.at)),'warn'):pill('Xong '+vnHM(new Date(d.serverAt||d.at)),'ok')):(od?pill('Quá hạn, đang treo','bad'):pill('Hạn '+t.due,''));
-  var btn=d?(day===vnDate()?'<button class="btn sm" data-act="ckundo" data-store="'+esc(store)+'" data-day="'+day+'" data-t="'+esc(t.id)+'">Hoàn tác</button>':''):'<button class="btn sm primary" data-act="cktick" data-store="'+esc(store)+'" data-day="'+day+'" data-t="'+esc(t.id)+'">Đã làm xong</button>';
+  var d=done(store,day,t.id),od=overdue(day,t),late=d&&isLate(d),lk=!d&&isLocked(day,t);
+  var st=d?(late?pill('Xong trễ '+vnHM(new Date(d.serverAt||d.at)),'warn'):pill('Xong '+vnHM(new Date(d.serverAt||d.at)),'ok')):(lk?pill('Đã khóa, quá '+LOCK_H+' giờ','bad'):od?pill('Quá hạn, đang treo','bad'):pill('Hạn '+t.due,''));
+  var btn=d?(day===vnDate()&&!isLocked(day,t)?'<button class="btn sm" data-act="ckundo" data-store="'+esc(store)+'" data-day="'+day+'" data-t="'+esc(t.id)+'">Hoàn tác</button>':''):(lk?'':'<button class="btn sm primary" data-act="cktick" data-store="'+esc(store)+'" data-day="'+day+'" data-t="'+esc(t.id)+'">Đã làm xong</button>');
   return '<div class="row between" style="align-items:center;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)"><div style="min-width:0"><div'+(d?' style="text-decoration:line-through;opacity:.7"':'')+'>'+esc(t.label)+'</div><div class="small">'+st+(showDay?' <span class="muted">'+esc(fd(day))+', hạn '+esc(t.due)+'</span>':'')+(d&&d.by?' <span class="muted">· '+esc(d.by)+'</span>':'')+'</div></div><div>'+btn+'</div></div>';
 }
 
@@ -261,6 +271,66 @@ function adminCard(){
   return h+'<button class="btn sm" style="margin-top:10px" data-act="ckcfgadd">+ Thêm việc</button><div class="row" style="gap:8px;margin-top:14px"><button class="btn" data-act="ckcfgreset">Hoàn tác</button><button class="btn primary" data-act="ckcfgsave">Lưu checklist</button></div></div>';
 }
 
+
+/* ---- Báo cáo checklist tháng (CEO): xem, in, xóa dữ liệu tháng cũ ---- */
+(function(){var st=document.createElement('style');st.textContent='@media print{body.prep *{visibility:hidden!important}body.prep #repbox,body.prep #repbox *{visibility:visible!important;color:#000!important;background:#fff!important;border-color:#999!important}body.prep #repbox{position:absolute;left:0;top:0;width:100%;box-shadow:none!important;padding:0!important}body.prep #repbox .noprint{display:none!important}body.prep #repbox table{font-size:11px}}';document.head.appendChild(st)})();
+function monthRange(m){var a=m+'-01',d=new Date(a+'T00:00:00Z');d.setUTCMonth(d.getUTCMonth()+1);d.setUTCDate(0);return [a,d.toISOString().slice(0,10)]}
+function monthLabel(m){var p=m.split('-');return 'tháng '+p[1]+'/'+p[0]}
+async function fetchMonth(m){
+  var r=monthRange(m),out=[],from=0;
+  for(;;){
+    var pg=await sb.from('docs').select('id,data').eq('coll','ck').gte('data->>date',r[0]).lte('data->>date',r[1]).order('id').range(from,from+999);
+    if(pg.error)throw pg.error;
+    out=out.concat(pg.data||[]);
+    if((pg.data||[]).length<1000||from>100000)break;
+    from+=1000;
+  }
+  return out.map(function(x){return x.data});
+}
+function buildRep(m,docs){
+  var r=monthRange(m),today=vnDate(),ts=tasks(),gs=groups(ts),idx={};
+  docs.forEach(function(x){idx[x.storeId+'|'+x.date+'|'+x.taskId]=x});
+  var stores=(S.cfg&&S.cfg.stores||[]).map(function(s){return {id:s.id,name:s.name,ok:0,late:0,miss:0,byG:{},byT:{}}});
+  var days=[];for(var d=r[0];d<=r[1]&&d<=today;d=addD(d,1))days.push(d);
+  stores.forEach(function(s){
+    days.forEach(function(day){
+      ts.forEach(function(t){
+        if((t.since||'2026-12-08')>day)return;
+        var x=idx[s.id+'|'+day+'|'+t.id],g=t.grp||t.due;
+        var gg=s.byG[g]||(s.byG[g]={miss:0,tot:0});
+        if(x){gg.tot++;if(isLate(x))s.late++;else s.ok++;return}
+        if(isLocked(day,t)){gg.tot++;gg.miss++;s.miss++;var o=s.byT[t.id]||(s.byT[t.id]={n:0,label:t.label,grp:g});o.n++}
+      });
+    });
+  });
+  var top={};stores.forEach(function(s){Object.keys(s.byT).forEach(function(k){var o=s.byT[k],e=top[k]||(top[k]={label:o.label,grp:o.grp,n:0});e.n+=o.n})});
+  var topl=Object.keys(top).map(function(k){return top[k]}).sort(function(a,b){return b.n-a.n}).slice(0,10);
+  return {month:m,range:r,stores:stores,groups:gs.map(function(g){return g.name}),top:topl,at:new Date().toISOString(),days:days.length};
+}
+function pct(a,b){return b?Math.round(a/b*100)+'%':'-'}
+function repCard(){
+  if(!S.isCEO)return '';
+  var cur=vnDate().slice(0,7);if(!S.repMonth)S.repMonth=cur;
+  var h='<h2>Báo cáo checklist tháng</h2><div class="card"><p class="muted small" style="margin-top:0">Việc quá '+LOCK_H+' giờ chưa tick sẽ bị khóa, không làm được nữa và tính là bỏ lỡ. Cuối tháng tạo báo cáo, in ra rồi xóa dữ liệu checklist cũ để chạy tháng mới.</p>';
+  h+='<div class="row" style="gap:8px;align-items:center"><input type="month" data-k="repMonth" value="'+esc(S.repMonth)+'" style="max-width:180px" aria-label="Chọn tháng"><button class="btn primary" data-act="repload">Tạo báo cáo</button></div></div>';
+  var R=K.rep;
+  if(K.repBusy)h+='<div class="empty">Đang tính báo cáo…</div>';
+  if(R){
+    h+='<div id="repbox" class="card" style="margin-top:12px"><div class="row between" style="align-items:center"><b style="font-size:1.1em">Báo cáo checklist cửa hàng, '+esc(monthLabel(R.month))+'</b></div><div class="muted small">Từ '+esc(fd(R.range[0]))+' đến '+esc(fd(R.days>0?addD(R.range[0],R.days-1):R.range[0]))+' · tạo lúc '+esc(fd(vnDate(new Date(R.at))))+' '+esc(vnHM(new Date(R.at)))+'</div>';
+    h+='<div style="overflow-x:auto;margin-top:10px"><table class="dtb"><thead><tr><th>Cửa hàng</th><th>Đúng hạn</th><th>Trễ</th><th>Bỏ lỡ</th><th>Hoàn thành</th></tr></thead><tbody>';
+    var tot={ok:0,late:0,miss:0};
+    R.stores.slice().sort(function(a,b){return b.miss-a.miss}).forEach(function(s){tot.ok+=s.ok;tot.late+=s.late;tot.miss+=s.miss;h+='<tr><td>'+esc(s.name)+'</td><td>'+s.ok+'</td><td>'+s.late+'</td><td'+(s.miss?' style="color:var(--bad);font-weight:700"':'')+'>'+s.miss+'</td><td>'+pct(s.ok+s.late,s.ok+s.late+s.miss)+'</td></tr>'});
+    h+='<tr><td><b>Tổng</b></td><td><b>'+tot.ok+'</b></td><td><b>'+tot.late+'</b></td><td><b>'+tot.miss+'</b></td><td><b>'+pct(tot.ok+tot.late,tot.ok+tot.late+tot.miss)+'</b></td></tr></tbody></table></div>';
+    h+='<h3 style="margin:14px 0 6px">Số việc bỏ lỡ theo khung giờ</h3><div style="overflow-x:auto"><table class="dtb"><thead><tr><th>Cửa hàng</th>'+R.groups.map(function(g){return '<th style="text-align:center;white-space:nowrap">'+esc(g)+'</th>'}).join('')+'</tr></thead><tbody>'+R.stores.map(function(s){return '<tr><td style="white-space:nowrap">'+esc(s.name)+'</td>'+R.groups.map(function(g){var c=s.byG[g]&&s.byG[g].miss||0;return '<td style="text-align:center'+(c?';color:var(--bad);font-weight:700':'')+'">'+(c||'·')+'</td>'}).join('')+'</tr>'}).join('')+'</tbody></table></div>';
+    if(R.top.length)h+='<h3 style="margin:14px 0 6px">10 việc bị bỏ lỡ nhiều nhất</h3><table class="dtb"><thead><tr><th>Việc</th><th>Khung</th><th>Lượt bỏ lỡ</th></tr></thead><tbody>'+R.top.map(function(x){return '<tr><td>'+esc(x.label)+'</td><td>'+esc(x.grp)+'</td><td>'+x.n+'</td></tr>'}).join('')+'</tbody></table>';
+    h+='<div class="muted small" style="margin-top:8px">Đúng hạn: tick trước giờ hạn. Trễ: tick sau giờ hạn nhưng trong '+LOCK_H+' giờ. Bỏ lỡ: quá '+LOCK_H+' giờ chưa tick. Việc chưa đến hạn khóa không được tính.</div>';
+    h+='<div class="noprint" style="margin-top:14px"><div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn primary" data-act="repprint">In báo cáo</button>'+
+      (S.repConfirm===R.month?'<button class="btn sm danger" data-act="repdel">Bấm lần nữa để xóa vĩnh viễn</button><button class="btn sm" data-act="repcancel">Hủy</button>':'<button class="btn danger" data-act="repdel">Xóa dữ liệu checklist '+esc(monthLabel(R.month))+'</button>')+'</div>'+
+      '<p class="muted small" style="margin-bottom:0">Nên in hoặc xuất Excel (mục Sao lưu dữ liệu) trước khi xóa. Xóa là vĩnh viễn'+(R.month===vnDate().slice(0,7)?', và với tháng hiện tại chỉ xóa đến hết hôm qua':'')+'. Checklist của hôm nay và tháng mới không bị ảnh hưởng.</p></div></div>';
+  }
+  return h;
+}
+
 /* ---- gắn vào app ---- */
 var _tabsFor=tabsFor;
 tabsFor=function(){
@@ -282,7 +352,7 @@ viewHome=function(){
 var _viewForm=viewForm;
 viewForm=function(){var k=S.form&&S.form.kind;if(k==='ivnew'||k==='ivact')return ivForm();return _viewForm()};
 var _va=viewAdmin;
-viewAdmin=function(){var h=_va(),k='<h2>Nhân sự</h2>',i=h.indexOf(k),c=adminCard();return i>=0?h.slice(0,i)+c+h.slice(i):h+c};
+viewAdmin=function(){var h=_va(),k='<h2>Nhân sự</h2>',i=h.indexOf(k),c=adminCard()+repCard();return i>=0?h.slice(0,i)+c+h.slice(i):h+c};
 
 async function saveDi(i,patch){
   var data=Object.assign({},i,patch);delete data.id;
@@ -297,6 +367,7 @@ act=async function(a,d){
     case 'cktick':return guard(async function(){
       if(!String(K.name||'').trim()){toast('Nhập tên người đang làm trước khi tick');var el=document.getElementById('ckname');if(el)el.focus();return}
       var t=tasks().find(function(x){return x.id===d.t});if(!t)return;
+      if(isLocked(d.day,t)){toast('Việc này đã quá '+LOCK_H+' giờ nên bị khóa, không tick được nữa');await sync();return}
       var r=await sb.from('docs').upsert({coll:'ck',id:d.store+'_'+d.day+'_'+t.id,data:{storeId:d.store,date:d.day,taskId:t.id,label:t.label,due:t.due,by:K.name.trim(),at:new Date().toISOString()},updated_at:new Date().toISOString()},{onConflict:'coll,id'});
       if(r.error)throw r.error;await sync();
     });
@@ -331,6 +402,24 @@ act=async function(a,d){
       await saveDi(i,{status:'done',doneAt:new Date().toISOString(),doneBy:m.name,log:log});
       toast('Đã xác nhận hoàn thành');await sync();
     });
+    case 'repload':return guard(async function(){
+      var mo=S.repMonth||vnDate().slice(0,7);if(!/^\d{4}-\d\d$/.test(mo)){toast('Chọn tháng');return}
+      K.repBusy=true;K.rep=null;S.repConfirm=null;render();
+      try{await sb.auth.getSession();var docs=await fetchMonth(mo);K.rep=buildRep(mo,docs)}finally{K.repBusy=false}
+      render();
+    });
+    case 'repprint':document.body.classList.add('prep');setTimeout(function(){try{window.print()}finally{setTimeout(function(){document.body.classList.remove('prep')},500)}},50);return;
+    case 'repcancel':S.repConfirm=null;return render();
+    case 'repdel':if(!S.isCEO||!K.rep)return;
+      if(S.repConfirm!==K.rep.month){S.repConfirm=K.rep.month;return render()}
+      return guard(async function(){
+        var mo=K.rep.month,r=monthRange(mo),end=r[1]<vnDate()?r[1]:addD(vnDate(),-1);
+        if(end<r[0]){toast('Chưa có ngày nào để xóa');S.repConfirm=null;return render()}
+        await sb.auth.getSession();
+        var del=await sb.from('docs').delete().eq('coll','ck').gte('data->>date',r[0]).lte('data->>date',end);
+        if(del.error)throw del.error;
+        S.repConfirm=null;K.rep=null;toast('Đã xóa dữ liệu checklist '+monthLabel(mo)+' đến '+fd(end));await sync();render();
+      });
     case 'ckcfgadd':if(S.ckDraft){S.ckDraft.push({id:'x'+id8(),label:'',due:'12:00',grp:'',since:vnDate()});return render()}break;
     case 'ckcfgdel':if(S.ckDraft){S.ckDraft.splice(Number(d.i),1);return render()}break;
     case 'ckcfgup':if(S.ckDraft){var ar=S.ckDraft,i2=Number(d.i);if(i2>0){var tmp=ar[i2];ar[i2]=ar[i2-1];ar[i2-1]=tmp}S.dirty=false;return draw()}break;

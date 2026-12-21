@@ -177,3 +177,21 @@ language sql stable security definer set search_path = public as $$ select exist
 drop policy if exists docs_qc_upsert on public.docs;
 create policy docs_qc_upsert on public.docs for insert to authenticated
   with check (coll='qc' and public.my_staff_id() is not null and public.qc_exists(id));
+
+-- Khóa checklist: quá 12 giờ sau giờ hạn thì cửa hàng không tick/sửa/hoàn tác được nữa.
+drop policy if exists docs_ck_ins on public.docs;
+drop policy if exists docs_ck_upd on public.docs;
+drop policy if exists docs_ck_del on public.docs;
+create policy docs_ck_ins on public.docs for insert to authenticated
+  with check (coll='ck' and data->>'storeId'=public.my_store_id()
+    and data->>'date' between to_char((now() at time zone 'Asia/Ho_Chi_Minh')::date-3,'YYYY-MM-DD') and public.vn_today()
+    and now() <= ((data->>'date')||' '||(data->>'due'))::timestamp at time zone 'Asia/Ho_Chi_Minh' + interval '12 hours');
+create policy docs_ck_upd on public.docs for update to authenticated
+  using (coll='ck' and data->>'storeId'=public.my_store_id()
+    and now() <= ((data->>'date')||' '||(data->>'due'))::timestamp at time zone 'Asia/Ho_Chi_Minh' + interval '12 hours')
+  with check (coll='ck' and data->>'storeId'=public.my_store_id()
+    and data->>'date' between to_char((now() at time zone 'Asia/Ho_Chi_Minh')::date-3,'YYYY-MM-DD') and public.vn_today()
+    and now() <= ((data->>'date')||' '||(data->>'due'))::timestamp at time zone 'Asia/Ho_Chi_Minh' + interval '12 hours');
+create policy docs_ck_del on public.docs for delete to authenticated
+  using (coll='ck' and data->>'storeId'=public.my_store_id() and data->>'date'=public.vn_today()
+    and now() <= ((data->>'date')||' '||(data->>'due'))::timestamp at time zone 'Asia/Ho_Chi_Minh' + interval '12 hours');
