@@ -190,6 +190,7 @@ function alertsHtml(){
   h+='<div class="card" style="margin-top:12px'+(oi.length?';border-color:var(--warn)':'')+'"><div class="row between"><b>Việc tồn chưa đóng</b>'+pill(oi.length?oi.length+' việc':'Không có',oi.length?'warn':'ok')+'</div>'+
     oi.slice(0,6).map(function(i){return ivMini(i)}).join('')+(oi.length>6?'<div class="muted small" style="margin-top:8px">…và '+(oi.length-6)+' việc khác</div>':'')+
     '<div style="margin-top:10px"><button class="btn sm" data-act="tab" data-tab="iv">Mở bảng việc tồn</button></div></div>';
+  h+=weekHtml(ids);
   return h;
 }
 /* bảng theo khung giờ: hàng = cửa hàng, cột = giờ hạn của từng việc (hôm nay) */
@@ -271,6 +272,79 @@ function adminCard(){
   return h+'<button class="btn sm" style="margin-top:10px" data-act="ckcfgadd">+ Thêm việc</button><div class="row" style="gap:8px;margin-top:14px"><button class="btn" data-act="ckcfgreset">Hoàn tác</button><button class="btn primary" data-act="ckcfgsave">Lưu checklist</button></div></div>';
 }
 
+
+
+/* ---- Báo cáo theo dõi checklist theo tuần (CEO, OM, AM) ---- */
+function mondayOf(day){var d=new Date(day+'T00:00:00Z'),w=(d.getUTCDay()+6)%7;d.setUTCDate(d.getUTCDate()-w);return d.toISOString().slice(0,10)}
+function wkRange(sel){var m=mondayOf(vnDate());if(sel==='prev')m=addD(m,-7);return [m,addD(m,6)]}
+var WK={cache:{},busy:false};
+async function loadWeek(sel,ids,full){
+  var r=wkRange(sel),key=sel+'|'+(full?'all':ids.join(','));
+  WK.busy=true;
+  try{
+    await sb.auth.getSession();
+    var out=[],from=0;
+    for(;;){
+      var q=sb.from('docs').select('id,data').eq('coll','ck').gte('data->>date',r[0]).lte('data->>date',r[1]);
+      if(!full)q=q.in('data->>storeId',ids);
+      var pg=await q.order('id').range(from,from+999);
+      if(pg.error)throw pg.error;
+      out=out.concat(pg.data||[]);
+      if((pg.data||[]).length<1000||from>100000)break;
+      from+=1000;
+    }
+    WK.cache[key]={at:Date.now(),docs:out.map(function(x){return x.data}),r:r,err:null};
+  }catch(e){WK.cache[key]={at:Date.now(),docs:[],r:r,err:(e&&e.message)||String(e)}}
+  WK.busy=false;render();
+}
+function calcWeek(r,docs,ids){
+  var today=vnDate(),ts=tasks(),idx={};
+  docs.forEach(function(x){idx[x.storeId+'|'+x.date+'|'+x.taskId]=x});
+  var days=[];for(var d=r[0];d<=r[1]&&d<=today;d=addD(d,1))days.push(d);
+  var rows=ids.map(function(sid){
+    var o={sid:sid,ok:0,late:0,miss:0,byDay:{}};
+    days.forEach(function(day){
+      var c={d:0,m:0};
+      ts.forEach(function(t){
+        if((t.since||'2026-12-08')>day)return;
+        var x=idx[sid+'|'+day+'|'+t.id];
+        if(x){c.d++;if(isLate(x))o.late++;else o.ok++}
+        else if(isLocked(day,t)){c.m++;o.miss++}
+      });
+      o.byDay[day]=c;
+    });
+    return o;
+  });
+  return {rows:rows,days:days};
+}
+function levelPill(p){return p===null?'':p>=90?pill('Tốt','ok'):p>=70?pill('Cần nhắc','warn'):pill('Kém','bad')}
+function weekHtml(ids){
+  var sel=S.wkSel||'prev',m=me(),full=m.role!=='AM',key=sel+'|'+(full?'all':ids.join(','));
+  var r=wkRange(sel),c=WK.cache[key];
+  var h='<h2>Theo dõi checklist theo tuần</h2><div class="card"><div class="row between" style="align-items:center;gap:8px"><div class="seg"><button class="chip '+(sel==='prev'?'on':'')+'" data-act="wksel" data-w="prev">Tuần trước</button><button class="chip '+(sel==='cur'?'on':'')+'" data-act="wksel" data-w="cur">Tuần này</button></div><span class="small muted">'+esc(fd(r[0]))+' đến '+esc(fd(r[1]))+'</span></div>';
+  if(!ids.length)return h+'<div class="empty">Chưa có cửa hàng nào.</div></div>';
+  if(!c||Date.now()-c.at>300000){
+    if(!WK.busy)setTimeout(function(){if(!WK.busy)loadWeek(sel,ids,full)},50);
+    if(!c)return h+'<div class="empty" style="margin-top:10px">Đang tính báo cáo tuần…</div></div>';
+  }
+  if(c.err)return h+'<div style="margin-top:10px;color:var(--bad)">'+esc(c.err)+'</div></div>';
+  var W=calcWeek(c.r,c.docs,ids),tot={ok:0,late:0,miss:0};
+  var rows=W.rows.map(function(x){var n=x.ok+x.late+x.miss;x.p=n?Math.round((x.ok+x.late)/n*100):null;tot.ok+=x.ok;tot.late+=x.late;tot.miss+=x.miss;return x}).sort(function(a,b){return (a.p===null?101:a.p)-(b.p===null?101:b.p)});
+  var dn=['T2','T3','T4','T5','T6','T7','CN'];
+  h+='<div style="overflow-x:auto;margin-top:10px"><table class="dtb"><thead><tr><th>Cửa hàng</th>'+dn.map(function(x){return '<th style="text-align:center">'+x+'</th>'}).join('')+'<th>Đúng hạn</th><th>Trễ</th><th>Bỏ lỡ</th><th>Hoàn thành</th><th>Đánh giá</th></tr></thead><tbody>';
+  rows.forEach(function(x){
+    h+='<tr><td style="white-space:nowrap">'+esc(storeName(x.sid))+'</td>'+dn.map(function(_,i){
+      var day=addD(c.r[0],i),b=x.byDay[day];
+      if(!b||(b.d+b.m)===0)return '<td style="text-align:center" class="muted">·</td>';
+      var p=Math.round(b.d/(b.d+b.m)*100);
+      return '<td style="text-align:center;font-weight:700;color:'+(p>=90?'var(--ok)':p>=70?'var(--warn)':'var(--bad)')+'">'+p+'%</td>';
+    }).join('')+'<td>'+x.ok+'</td><td>'+x.late+'</td><td'+(x.miss?' style="color:var(--bad);font-weight:700"':'')+'>'+x.miss+'</td><td><b>'+(x.p===null?'-':x.p+'%')+'</b></td><td>'+levelPill(x.p)+'</td></tr>';
+  });
+  var tn=tot.ok+tot.late+tot.miss;
+  h+='<tr><td><b>Tổng</b></td>'+dn.map(function(){return '<td></td>'}).join('')+'<td><b>'+tot.ok+'</b></td><td><b>'+tot.late+'</b></td><td><b>'+tot.miss+'</b></td><td><b>'+(tn?Math.round((tot.ok+tot.late)/tn*100)+'%':'-')+'</b></td><td></td></tr></tbody></table></div>';
+  h+='<div class="muted small" style="margin-top:6px">Mỗi ô ngày là tỷ lệ việc đã làm trên số việc đã đến hạn khóa. Đúng hạn: tick trước giờ hạn. Trễ: tick sau giờ hạn nhưng trong '+LOCK_H+' giờ. Bỏ lỡ: quá '+LOCK_H+' giờ chưa tick. Đánh giá: Tốt từ 90%, Cần nhắc từ 70%, Kém dưới 70%. Xếp cửa hàng kém nhất lên trên.</div></div>';
+  return h;
+}
 
 /* ---- Báo cáo checklist tháng (CEO): xem, in, xóa dữ liệu tháng cũ ---- */
 (function(){var st=document.createElement('style');st.textContent='@media print{body.prep *{visibility:hidden!important}body.prep #repbox,body.prep #repbox *{visibility:visible!important;color:#000!important;background:#fff!important;border-color:#999!important}body.prep #repbox{position:absolute;left:0;top:0;width:100%;box-shadow:none!important;padding:0!important}body.prep #repbox .noprint{display:none!important}body.prep #repbox table{font-size:11px}}';document.head.appendChild(st)})();
@@ -402,6 +476,7 @@ act=async function(a,d){
       await saveDi(i,{status:'done',doneAt:new Date().toISOString(),doneBy:m.name,log:log});
       toast('Đã xác nhận hoàn thành');await sync();
     });
+    case 'wksel':S.wkSel=d.w==='cur'?'cur':'prev';return render();
     case 'repload':return guard(async function(){
       var mo=S.repMonth||vnDate().slice(0,7);if(!/^\d{4}-\d\d$/.test(mo)){toast('Chọn tháng');return}
       K.repBusy=true;K.rep=null;S.repConfirm=null;render();
