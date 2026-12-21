@@ -101,7 +101,20 @@ async function sync(){
   try{
     await sb.auth.getSession();
     var cut=addD(vnDate(),-WIN);
-    var a=await sb.from('docs').select('id,data').eq('coll','ck').gte('data->>date',cut).limit(6000);
+    var mm=me(),a={data:null,error:null};
+    try{
+      var out=[],from=0;
+      for(;;){
+        var q=sb.from('docs').select('id,data').eq('coll','ck').gte('data->>date',cut);
+        if(mm&&mm.role==='CH'&&mm.storeId)q=q.eq('data->>storeId',mm.storeId);
+        var pg=await q.order('id').range(from,from+999);
+        if(pg.error){a.error=pg.error;break}
+        out=out.concat(pg.data||[]);
+        if((pg.data||[]).length<1000||from>60000)break;
+        from+=1000;
+      }
+      a.data=out;
+    }catch(e){a.error=e}
     var b=await sb.from('docs').select('id,data').eq('coll','di').order('updated_at',{ascending:false}).limit(1500);
     var c=await sb.from('docs').select('data').eq('coll','config').eq('id','ckl').maybeSingle();
     if(a.error||b.error)throw (a.error||b.error);
